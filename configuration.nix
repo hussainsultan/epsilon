@@ -9,6 +9,8 @@
     pkgs.claude-code
   ];
   # Determinate nix needs to be told to use nix-darwin
+
+  #nix.linux_builder.enable = true;
   nix.enable = false;
 
   nix.settings = {
@@ -25,8 +27,13 @@
       "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
       "xorq-labs.cachix.org-1:yw5TptZAA4ry8WZ8VEAy4e4T8bdIhoeiLC5YlR5cOo4="
     ];
-
   };
+
+  # Configure Determinate Nix native Linux builder
+  # Disabled: external-builders setting is not supported in this Nix version
+  # nix.extraOptions = ''
+  #   external-builders = [{"systems":["aarch64-linux","x86_64-linux"],"program":"/usr/local/bin/determinate-nixd","args":["builder"]}]
+  # '';
 
   # Enable Tailscale VPN service
   services.tailscale.enable = true;

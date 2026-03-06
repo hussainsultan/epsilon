@@ -231,7 +231,7 @@ in
     defaultEditor = true;
     viAlias = true;
     vimAlias = true;
-    extraLuaConfig = builtins.readFile ./configs/nvim/init.lua;
+    initLua = builtins.readFile ./configs/nvim/init.lua;
   };
 
 
@@ -255,11 +255,13 @@ in
     tree
     asciinema
     presenterm
-    nodejs_24
+    nodejs_latest
     tailwindcss
     yazi
+    cargo
     claude-code
     codex
+    cortex-cli
     # Nerd Fonts - patched fonts with additional glyphs for icons/symbols
     nerd-fonts.jetbrains-mono
     nerd-fonts.fira-code
@@ -278,6 +280,8 @@ in
     colima
     docker
     aerospace
+    openvpn
+    bat
   ] ++ lib.optionals isLinux [
     # Linux-specific packages
     nix-ld

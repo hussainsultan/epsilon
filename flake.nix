@@ -16,9 +16,14 @@
     };
     # Mac App Util: Proper .app integration with Spotlight and Launchpad
     mac-app-util.url = "github:hraban/mac-app-util";
+    # Cortex CLI: CLI tool for cortex
+    cortex-cli = {
+      url = "github:xorq-labs/cortex-cli-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, claude-code, mac-app-util }:
+  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, claude-code, mac-app-util, cortex-cli }:
     let
       # Generic darwin configuration that can be used with any hostname
       darwinConfiguration = nix-darwin.lib.darwinSystem {
@@ -39,8 +44,15 @@
             ];
             # Allow unfree packages (e.g., claude-code has an unfree license)
             nixpkgs.config.allowUnfree = true;
-            # Enable Claude Code via overlay
-            nixpkgs.overlays = [ claude-code.overlays.default ];
+            # Allow insecure packages
+            nixpkgs.config.permittedInsecurePackages = [
+              "google-chrome-144.0.7559.97"
+            ];
+            # Enable Claude Code and Cortex CLI via overlays
+            nixpkgs.overlays = [
+              claude-code.overlays.default
+              cortex-cli.overlays.default
+            ];
           }
         ];
       };
@@ -51,7 +63,10 @@
         pkgs = import nixpkgs {
           system = "x86_64-linux";
           config.allowUnfree = true;
-          overlays = [ claude-code.overlays.default ];
+          overlays = [
+            claude-code.overlays.default
+            cortex-cli.overlays.default
+          ];
         };
         modules = [
           ./home.nix
@@ -73,7 +88,10 @@
             home-manager.backupFileExtension = ".bak";
             home-manager.users.hussainsultan = import ./home.nix;
             nixpkgs.config.allowUnfree = true;
-            nixpkgs.overlays = [ claude-code.overlays.default ];
+            nixpkgs.overlays = [
+              claude-code.overlays.default
+              cortex-cli.overlays.default
+            ];
           }
         ];
       };
