@@ -38,7 +38,8 @@
   # Enable Tailscale VPN service
   services.tailscale.enable = true;
 
-  programs.zsh.enable = true;
+  programs.bash.enable = true;
+  environment.shells = [ pkgs.bash ];
 
   # Set primary user for user-specific system defaults
   system.primaryUser = "hussainsultan";
@@ -84,5 +85,6 @@
   users.users.hussainsultan = {
     name = "hussainsultan";
     home = "/Users/hussainsultan";
+    shell = pkgs.bash;
   };
 }

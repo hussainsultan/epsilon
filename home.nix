@@ -46,6 +46,9 @@ in
       sensible
     ];
     extraConfig = ''
+      # Send prefix to inner tmux (e.g. over SSH): C-s C-s
+      bind C-s send-prefix
+
       # Custom key bindings
       unbind r
       bind r source-file ~/.config/tmux/tmux.conf
@@ -61,8 +64,8 @@ in
 
       set-environment -g PATH "/run/current-system/sw/bin:${config.home.homeDirectory}/.nix-profile/bin:/etc/profiles/per-user/${config.home.username}/bin:/nix/var/nix/profiles/default/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
-      set-option -g default-command "${if isLinux then pkgs.bash else pkgs.zsh}/bin/${if isLinux then "bash" else "zsh"} -l"
-      set-option -g default-shell "${if isLinux then pkgs.bash else pkgs.zsh}/bin/${if isLinux then "bash" else "zsh"}"
+      set-option -g default-command "${pkgs.bash}/bin/bash -l"
+      set-option -g default-shell "${pkgs.bash}/bin/bash"
 
       # Update environment variables that should be inherited
       set-option -ga update-environment " NIX_PATH"
@@ -73,15 +76,17 @@ in
       set-option -ga update-environment " XDG_CONFIG_DIRS"
       set-option -ga update-environment " LOCALE_ARCHIVE"
       set-option -ga update-environment " UPTERM_ADMIN_SOCKET"
+      set-option -ga update-environment " SSH_AUTH_SOCK"
+      set-environment -g SSH_AUTH_SOCK "/Users/hussainsultan/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh"
 
       # OSC 52 clipboard support for tmux
       set -g set-clipboard on
       set -g allow-passthrough on
 
-      # Specific overrides for Alacritty + tmux
-      set -as terminal-overrides ',alacritty:Ms=\E]52;c;%p2%s\007'
+      # Specific overrides for Ghostty + tmux
+      set -as terminal-overrides ',xterm-ghostty:Ms=\E]52;c;%p2%s\007'
       set -as terminal-overrides ',tmux*:Ms=\E]52;c;%p2%s\007'
-      set -as terminal-features ',alacritty:clipboard'
+      set -as terminal-features ',xterm-ghostty:clipboard'
       set -as terminal-features ',*:clipboard'
 
       # Force tmux to pass through OSC sequences to the parent terminal
@@ -124,7 +129,7 @@ in
     ];
   };
 
-  programs.bash = lib.mkIf isLinux {
+  programs.bash = {
     enable = true;
     shellAliases = {
       vim= "nvim";
@@ -166,54 +171,20 @@ in
     };
     historySize = 10000;
     historyFile = "${config.home.homeDirectory}/.bash_history";
+    initExtra = lib.optionalString isDarwin ''
+      # Secretive SSH agent
+      export SSH_AUTH_SOCK="/Users/hussainsultan/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh"
+
+      # Option key word navigation (for macOS terminals like Ghostty)
+      bind '"\e[1;3D": backward-word'    # Option+Left
+      bind '"\e[1;3C": forward-word'     # Option+Right
+      bind '"\eb": backward-word'        # Alt+b
+      bind '"\ef": forward-word'         # Alt+f
+      bind '"\e\x7f": backward-kill-word' # Option+Backspace
+      bind '"\ed": kill-word'            # Option+d
+    '';
   };
 
-  programs.zsh = lib.mkIf isDarwin {
-    enable = true;
-    shellAliases = {
-      vim= "nvim";
-      cd = "z";
-      ls = "eza --color=always --group-directories-first";
-      ll = "eza -l --color=always --group-directories-first --git";
-      la = "eza -la --color=always --group-directories-first --git";
-      lt = "eza --tree --color=always --group-directories-first";
-      l = "eza -lah --color=always --group-directories-first --git";
-      g = "git";
-      gc = "git commit";
-      gf = "git fetch";
-      gs = "git status";
-      gd = "git diff";
-      gg = "git grep -n";
-      gpo = "git push origin";
-      gco = "git checkout";
-      ga = "git add";
-      gai = "git add -i";
-      gap = "git add -p";
-      gau = "git add -u";
-      gcw = "git commit -m wip";
-      gcm = "git commit -m";
-      gpu = "git push";
-      gpl = "git pull";
-      gdc = "git diff --cached";
-      gds = "git diff --staged";
-      gre = "git checkout --";
-      gus = "git reset HEAD";
-      gla = "git log --graph --oneline --all";
-      gll = "git log --graph --oneline";
-      glp = "git log -p";
-      gls = "git ls-files";
-      grl = "git rebase -i HEAD^^";
-      gwc = "git whatchanged";
-      git-commit-empty-initial-commit = "git commit --allow-empty -m 'initial commit'";
-      gb = "git branch";
-      glog = "git log --oneline --graph --decorate";
-    };
-
-    history = {
-      size = 10000;
-      path = "${config.xdg.dataHome}/zsh/history";
-    };
-  };
 
   programs.starship = {
     enable = true;
@@ -222,8 +193,8 @@ in
 
   programs.zoxide = {
     enable = true;
-    enableBashIntegration = isLinux;
-    enableZshIntegration = isDarwin;
+    enableBashIntegration = true;
+    enableZshIntegration = false;
   };
 
   programs.neovim = {
@@ -235,16 +206,19 @@ in
   };
 
 
+  # Zellij terminal multiplexer config
+  xdg.configFile."zellij/config.kdl".source = ./configs/zellij/config.kdl;
+
   # Install packages
   home.packages = with pkgs; [
     tmux
+    zellij
     watch
     uv
     eza
     fd
     ripgrep
     fzf
-    git
     gh
     htop
     btop
@@ -270,7 +244,6 @@ in
   ] ++ lib.optionals isDarwin [
     # macOS-specific packages
     # GUI apps are handled by mac-app-util for Spotlight/Launchpad integration
-    alacritty
     google-chrome
     obsidian
     slack
@@ -285,14 +258,53 @@ in
   ] ++ lib.optionals isLinux [
     # Linux-specific packages
     nix-ld
-    alacritty
   ];
 
   # Enable font configuration
   fonts.fontconfig.enable = true;
 
-  # Alacritty configuration (TOML format)
-  xdg.configFile."alacritty/alacritty.toml".source = ./configs/alacritty/alacritty.toml;
+  # Ghostty terminal emulator
+  programs.ghostty = {
+    enable = true;
+    package = if isDarwin then pkgs.ghostty-bin else pkgs.ghostty;
+    settings = {
+      command = "/run/current-system/sw/bin/bash --login";
+      font-family = "FiraCode Nerd Font";
+      font-size = 16;
+      adjust-cell-height = 1;
+      window-padding-x = 0;
+      window-padding-y = 0;
+      window-title-font-family = "FiraCode Nerd Font";
+      macos-option-as-alt = true;
+      clipboard-read = "allow";
+      clipboard-write = "allow";
+      copy-on-select = "clipboard";
+      scrollback-limit = 5000;
+      background = "1a1b26";
+      foreground = "c0caf5";
+      cursor-color = "528bff";
+      selection-background = "292e42";
+      selection-foreground = "c0caf5";
+      palette = [
+        "0=#1c1f24"
+        "1=#ff6c6b"
+        "2=#98be65"
+        "3=#da8548"
+        "4=#51afef"
+        "5=#c678dd"
+        "6=#5699af"
+        "7=#202328"
+        "8=#5b6268"
+        "9=#da8548"
+        "10=#4db5bd"
+        "11=#ecbe7b"
+        "12=#3071db"
+        "13=#a9a1e1"
+        "14=#46d9ff"
+        "15=#dfdfdf"
+      ];
+    };
+  };
 
   # macOS-specific configuration for AeroSpace
   home.file = lib.mkIf isDarwin {
@@ -360,10 +372,18 @@ in
     '';
   };
 
+  programs.git = {
+    enable = true;
+  };
+
   programs.direnv = {
-   enable= true;
-   enableBashIntegration = isLinux;
-   enableZshIntegration = isDarwin;
+   enable = true;
+   package = pkgs.direnv.overrideAttrs (old: {
+     env = (old.env or {}) // { CGO_ENABLED = "1"; };
+   });
+   nix-direnv.enable = true;
+   enableBashIntegration = true;
+   enableZshIntegration = false;
   };
 
   programs.home-manager.enable = true;

@@ -23,6 +23,10 @@ vim.g.maplocalleader = " "
 
 vim.opt.clipboard = "unnamedplus"
 
+-- Detect terminal multiplexer
+local in_tmux = os.getenv("TMUX") ~= nil
+local in_zellij = os.getenv("ZELLIJ") ~= nil
+
 -- Bootstrap lazy.nvim plugin manager
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
 if not vim.loop.fs_stat(lazypath) then
@@ -456,9 +460,10 @@ local plugins = {
     end,
   },
 
-  -- Tunnell for REPL integration
+  -- Tunnell for REPL integration (tmux only)
   {
     "sourproton/tunnell.nvim",
+    cond = in_tmux,
     config = function()
       require("tunnell").setup({
         cell_header = "# %%",
@@ -467,9 +472,10 @@ local plugins = {
     end,
   },
 
-  -- Tmux navigation
+  -- Tmux navigation (tmux only)
   {
     "alexghergh/nvim-tmux-navigation",
+    cond = in_tmux,
     config = function()
       require("nvim-tmux-navigation").setup({
         disable_when_zoomed = true, -- defaults to false
@@ -484,6 +490,22 @@ local plugins = {
       })
     end,
   },
+
+  -- Zellij navigation (zellij only)
+  {
+    "swaits/zellij-nav.nvim",
+    cond = in_zellij,
+    lazy = true,
+    event = "VeryLazy",
+    keys = {
+      { "<c-h>", "<cmd>ZellijNavigateLeftTab<cr>",  { silent = true, desc = "navigate left or tab"  } },
+      { "<c-j>", "<cmd>ZellijNavigateDown<cr>",     { silent = true, desc = "navigate down"          } },
+      { "<c-k>", "<cmd>ZellijNavigateUp<cr>",       { silent = true, desc = "navigate up"            } },
+      { "<c-l>", "<cmd>ZellijNavigateRightTab<cr>", { silent = true, desc = "navigate right or tab"  } },
+    },
+    opts = {},
+  },
+
   {
     "otavioschwanck/arrow.nvim",
     dependencies = {
@@ -524,7 +546,7 @@ local plugins = {
       elseif is_tmux() then
         -- Local tmux: use system clipboard but keep OSC available
         vim.opt.clipboard = "unnamedplus"
-        vim.g.oscyank_term = 'alacritty'
+        vim.g.oscyank_term = 'default'
         print("Local tmux detected - using system clipboard + OSC fallback")
 
       else
@@ -596,6 +618,59 @@ local plugins = {
 -- Setup plugins
 require("lazy").setup(plugins)
 
+-- Ensure zellij returns to normal mode when exiting nvim (for autolock)
+if in_zellij then
+  vim.api.nvim_create_autocmd("VimLeave", {
+    pattern = "*",
+    command = "silent !zellij action switch-mode normal",
+  })
+end
+
+-- Zellij REPL integration (mirrors tunnell.nvim for zellij)
+if in_zellij then
+  local function zellij_send(text)
+    vim.fn.system("zellij action move-focus right")
+    -- Bracket paste mode for multi-line support
+    vim.fn.system("zellij action write 27 91 50 48 48 126")
+    vim.fn.system({"zellij", "action", "write-chars", text})
+    vim.fn.system("zellij action write 27 91 50 48 49 126")
+    vim.fn.system("zellij action write 13")
+    vim.fn.system("zellij action move-focus left")
+  end
+
+  vim.api.nvim_create_user_command("ZellijSendCell", function()
+    local cursor = vim.api.nvim_win_get_cursor(0)
+    local row = cursor[1]
+    local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    local start_row = 1
+    local end_row = #lines
+
+    for i = row, 1, -1 do
+      if lines[i]:match("^# %%%%") then
+        start_row = i + 1
+        break
+      end
+    end
+
+    for i = row + 1, #lines do
+      if lines[i]:match("^# %%%%") then
+        end_row = i - 1
+        break
+      end
+    end
+
+    local cell_lines = vim.api.nvim_buf_get_lines(0, start_row - 1, end_row, false)
+    local text = table.concat(cell_lines, "\n")
+    zellij_send(text)
+  end, {})
+
+  vim.api.nvim_create_user_command("ZellijSendRange", function(opts)
+    local lines = vim.api.nvim_buf_get_lines(0, opts.line1 - 1, opts.line2, false)
+    local text = table.concat(lines, "\n")
+    zellij_send(text)
+  end, { range = true })
+end
+
 -- Key mappings
 local keymap = vim.keymap.set
 
@@ -625,10 +700,15 @@ keymap("n", "<S-l>", "<cmd>bnext<CR>", { desc = "Next buffer" })
 keymap("v", "<", "<gv", { desc = "Indent left" })
 keymap("v", ">", ">gv", { desc = "Indent right" })
 
--- Tunnell mappings
-keymap("n", "<leader>tt", "<cmd>TunnellCell<CR>", { desc = "Tunnell cell" })
-keymap("v", "<leader>tt", ":TunnellRange<CR>", { desc = "Tunnell range" })
-keymap("n", "<leader>tc", "<cmd>TunnellConfig<CR>", { desc = "Tunnell config" })
+-- REPL send mappings (tunnell for tmux, custom commands for zellij)
+if in_zellij then
+  keymap("n", "<leader>tt", "<cmd>ZellijSendCell<CR>", { desc = "Send cell to zellij" })
+  keymap("v", "<leader>tt", ":ZellijSendRange<CR>", { desc = "Send range to zellij" })
+elseif in_tmux then
+  keymap("n", "<leader>tt", "<cmd>TunnellCell<CR>", { desc = "Tunnell cell" })
+  keymap("v", "<leader>tt", ":TunnellRange<CR>", { desc = "Tunnell range" })
+  keymap("n", "<leader>tc", "<cmd>TunnellConfig<CR>", { desc = "Tunnell config" })
+end
 
 -- Autocommands
 local augroup = vim.api.nvim_create_augroup
