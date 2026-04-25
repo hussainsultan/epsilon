@@ -700,6 +700,13 @@ keymap("n", "<S-l>", "<cmd>bnext<CR>", { desc = "Next buffer" })
 keymap("v", "<", "<gv", { desc = "Indent left" })
 keymap("v", ">", ">gv", { desc = "Indent right" })
 
+-- Zellij pane zoom (since autolock prevents Ctrl+s z from reaching zellij)
+if in_zellij then
+  keymap("n", "<leader>s", function()
+    vim.fn.system("zellij action toggle-fullscreen")
+  end, { desc = "Toggle zellij pane zoom" })
+end
+
 -- REPL send mappings (tunnell for tmux, custom commands for zellij)
 if in_zellij then
   keymap("n", "<leader>tt", "<cmd>ZellijSendCell<CR>", { desc = "Send cell to zellij" })

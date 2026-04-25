@@ -1,4 +1,9 @@
 *.envrc
+*.env
+*.key
+*.pem
+credentials.json
+.netrc
 .DS_Store
 result
 result-man

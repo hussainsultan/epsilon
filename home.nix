@@ -77,7 +77,6 @@ in
       set-option -ga update-environment " LOCALE_ARCHIVE"
       set-option -ga update-environment " UPTERM_ADMIN_SOCKET"
       set-option -ga update-environment " SSH_AUTH_SOCK"
-      set-environment -g SSH_AUTH_SOCK "/Users/hussainsultan/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh"
 
       # OSC 52 clipboard support for tmux
       set -g set-clipboard on
@@ -119,9 +118,6 @@ in
   # Add session variables for Nix
   home.sessionVariables = {
     NIX_PATH = "$HOME/.nix-defexpr/channels:/nix/var/nix/profiles/per-user/root/channels";
-  } // lib.optionalAttrs isDarwin {
-    # Use Secretive for SSH authentication on macOS
-    SSH_AUTH_SOCK = "/Users/hussainsultan/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh";
   } // lib.optionalAttrs isLinux {
     NIX_LD = "${pkgs.stdenv.cc.libc}/lib/ld-linux-x86-64.so.2";
     NIX_LD_LIBRARY_PATH = lib.makeLibraryPath [
@@ -172,8 +168,10 @@ in
     historySize = 10000;
     historyFile = "${config.home.homeDirectory}/.bash_history";
     initExtra = lib.optionalString isDarwin ''
-      # Secretive SSH agent
-      export SSH_AUTH_SOCK="/Users/hussainsultan/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh"
+      # Secretive SSH agent — only set when not in an SSH session (preserves forwarded agent)
+      if [ -z "$SSH_CLIENT" ] && [ -z "$SSH_CONNECTION" ]; then
+        export SSH_AUTH_SOCK="/Users/hussainsultan/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh"
+      fi
 
       # Option key word navigation (for macOS terminals like Ghostty)
       bind '"\e[1;3D": backward-word'    # Option+Left
@@ -233,7 +231,9 @@ in
     tailwindcss
     yazi
     cargo
-    claude-code
+    (writeShellScriptBin "claude" ''
+      exec nix run --refresh github:sadjow/claude-code-nix -- "$@"
+    '')
     codex
     cortex-cli
     # Nerd Fonts - patched fonts with additional glyphs for icons/symbols
