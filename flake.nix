@@ -56,46 +56,30 @@
           }
         ];
       };
+
+      # Generic standalone home-manager configuration for non-NixOS Linux.
+      # Reads the current user/system impurely (requires --impure) so any new
+      # machine works without adding a per-host entry here.
+      username = builtins.getEnv "USER";
+      homeConfiguration = home-manager.lib.homeManagerConfiguration {
+        pkgs = import nixpkgs {
+          system = builtins.currentSystem;
+          config.allowUnfree = true;
+          overlays = [
+            claude-code.overlays.default
+            cortex-cli.overlays.default
+          ];
+        };
+        modules = [
+          ./home.nix
+          {
+            home.username = username;
+            home.homeDirectory = "/home/${username}";
+          }
+        ];
+      };
     in
     {
-      # Standalone home-manager configuration for non-NixOS Linux
-      homeConfigurations."hussainsultan@lets-pop" = home-manager.lib.homeManagerConfiguration {
-        pkgs = import nixpkgs {
-          system = "x86_64-linux";
-          config.allowUnfree = true;
-          overlays = [
-            claude-code.overlays.default
-            cortex-cli.overlays.default
-          ];
-        };
-        modules = [
-          ./home.nix
-          {
-            home.username = "hussainsultan";
-            home.homeDirectory = "/home/hussainsultan";
-          }
-        ];
-      };
-
-      # Standalone home-manager configuration for spark-5c9b (aarch64 Linux)
-      homeConfigurations."hussain@spark-5c9b" = home-manager.lib.homeManagerConfiguration {
-        pkgs = import nixpkgs {
-          system = "aarch64-linux";
-          config.allowUnfree = true;
-          overlays = [
-            claude-code.overlays.default
-            cortex-cli.overlays.default
-          ];
-        };
-        modules = [
-          ./home.nix
-          {
-            home.username = "hussain";
-            home.homeDirectory = "/home/hussain";
-          }
-        ];
-      };
-
       nixosConfigurations."lets-pop" = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [
@@ -117,5 +101,8 @@
 
       # Default darwin configuration - works with any Mac hostname
       darwinConfigurations.default = darwinConfiguration;
+
+      # Default home-manager configuration - works with any non-NixOS Linux host
+      homeConfigurations.default = homeConfiguration;
     };
 }

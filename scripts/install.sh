@@ -55,17 +55,13 @@ elif [[ "$OSTYPE" == "linux-gnu"* ]]; then
     else
         echo "Using home-manager standalone for non-NixOS Linux..."
 
-        # Get the username and hostname
-        USERNAME="${USER:-$(whoami)}"
-        HOSTNAME="${COMPUTER_NAME:-$(hostname)}"
-
         # Check if home-manager is already installed
         if ! command -v home-manager &> /dev/null; then
             echo "Installing home-manager standalone..."
-            nix run home-manager/master -- switch --flake "$DOTFILES_DIR#$USERNAME@$HOSTNAME" -b backup
+            nix run home-manager/master -- switch --flake "$DOTFILES_DIR#default" --impure -b backup
         else
             echo "Rebuilding home-manager configuration..."
-            home-manager switch --flake "$DOTFILES_DIR#$USERNAME@$HOSTNAME" -b backup
+            home-manager switch --flake "$DOTFILES_DIR#default" --impure -b backup
         fi
 
         echo "✅ Home-manager configuration applied!"
