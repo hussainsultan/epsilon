@@ -78,20 +78,13 @@ in
       set-option -ga update-environment " UPTERM_ADMIN_SOCKET"
       set-option -ga update-environment " SSH_AUTH_SOCK"
 
-      # OSC 52 clipboard support for tmux
+      # OSC 52 clipboard support for tmux.
+      # Ghostty's terminfo already declares Ms=\E]52;%p1%s;%p2%s\007 — don't
+      # override it. We only mark the outer term as clipboard-capable so tmux
+      # forwards OSC 52 from inner programs.
       set -g set-clipboard on
       set -g allow-passthrough on
-
-      # Specific overrides for Ghostty + tmux
-      set -as terminal-overrides ',xterm-ghostty:Ms=\E]52;c;%p2%s\007'
-      set -as terminal-overrides ',tmux*:Ms=\E]52;c;%p2%s\007'
       set -as terminal-features ',xterm-ghostty:clipboard'
-      set -as terminal-features ',*:clipboard'
-
-      # Force tmux to pass through OSC sequences to the parent terminal
-      set -as terminal-features ',*:Ms=\E]52;c;%p2%s\007'
-      set -g set-clipboard on
-      set -g allow-passthrough on
       # Fix cursor shape https://github.com/neovim/neovim/issues/5096#issuecomment-469027417
       set -ga terminal-overrides '*:Ss=\E[%p1%d q:Se=\E[ q'
 
@@ -234,7 +227,9 @@ in
     (writeShellScriptBin "claude" ''
       exec nix run --refresh github:sadjow/claude-code-nix -- "$@"
     '')
-    codex
+    (writeShellScriptBin "codex" ''
+      exec nix run --refresh github:sadjow/codex-cli-nix -- "$@"
+    '')
     cortex-cli
     # Nerd Fonts - patched fonts with additional glyphs for icons/symbols
     nerd-fonts.jetbrains-mono
@@ -374,6 +369,25 @@ in
 
   programs.git = {
     enable = true;
+  };
+
+  programs.ssh = {
+    enable = true;
+    matchBlocks = {
+      "lets-mac" = {
+        hostname = "lets-mac";
+        user = "hussainsultan";
+        forwardAgent = true;
+      };
+      "lets-pop" = {
+        hostname = "lets-pop";
+        user = "hussainsultan";
+        forwardAgent = true;
+      };
+      "*" = lib.mkIf isDarwin {
+        identityAgent = "/Users/hussainsultan/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh";
+      };
+    };
   };
 
   programs.direnv = {

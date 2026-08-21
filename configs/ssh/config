@@ -8,5 +8,10 @@ Host lets-mac
   User hussainsultan
   ForwardAgent yes
 
+Host spark-5c9b
+  Hostname 100.72.82.18
+  User hussain
+  ForwardAgent yes
+
 Host *
 	IdentityAgent /Users/hussainsultan/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh

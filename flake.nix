@@ -77,6 +77,25 @@
         ];
       };
 
+      # Standalone home-manager configuration for spark-5c9b (aarch64 Linux)
+      homeConfigurations."hussain@spark-5c9b" = home-manager.lib.homeManagerConfiguration {
+        pkgs = import nixpkgs {
+          system = "aarch64-linux";
+          config.allowUnfree = true;
+          overlays = [
+            claude-code.overlays.default
+            cortex-cli.overlays.default
+          ];
+        };
+        modules = [
+          ./home.nix
+          {
+            home.username = "hussain";
+            home.homeDirectory = "/home/hussain";
+          }
+        ];
+      };
+
       nixosConfigurations."lets-pop" = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [
