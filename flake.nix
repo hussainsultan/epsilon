@@ -21,9 +21,14 @@
       url = "github:xorq-labs/cortex-cli-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Rex: terminal multiplexer (prebuilt, stable channel)
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, claude-code, mac-app-util, cortex-cli }:
+  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, claude-code, mac-app-util, cortex-cli, rex }:
     let
       # Generic darwin configuration that can be used with any hostname
       darwinConfiguration = nix-darwin.lib.darwinSystem {
@@ -41,6 +46,7 @@
             # Enable mac-app-util for all users
             home-manager.sharedModules = [
               mac-app-util.homeManagerModules.default
+              rex.homeManagerModules.default
             ];
             # Allow unfree packages (e.g., claude-code has an unfree license)
             nixpkgs.config.allowUnfree = true;
@@ -71,6 +77,7 @@
           ];
         };
         modules = [
+          rex.homeManagerModules.default
           ./home.nix
           {
             home.username = username;
@@ -90,6 +97,9 @@
             home-manager.useUserPackages = true;
             home-manager.backupFileExtension = ".bak";
             home-manager.users.hussainsultan = import ./home.nix;
+            home-manager.sharedModules = [
+              rex.homeManagerModules.default
+            ];
             nixpkgs.config.allowUnfree = true;
             nixpkgs.overlays = [
               claude-code.overlays.default

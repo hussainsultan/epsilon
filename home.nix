@@ -371,6 +371,13 @@ in
     enable = true;
   };
 
+  # Rex terminal multiplexer: installs the rex CLI, the xterm-rex terminfo
+  # entry, and the SSH fallback in ~/.ssh/config (needs programs.ssh below).
+  programs.rex.enable = true;
+  # On Linux, run a personal Rex server as a systemd user service so clients
+  # can connect over SSH. On macOS the Rex app runs the server itself.
+  services.rex.enable = isLinux;
+
   programs.ssh = {
     enable = true;
     matchBlocks = {
